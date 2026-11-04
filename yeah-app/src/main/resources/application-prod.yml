@@ -26,7 +26,7 @@ spring:
 auth:
   token:
     # 是否支持识别query中的token
-    allow-query-token: true
+    support-query-token: false
     # 全局jwt配置（subject中可覆盖）
     jwt:
       # 签发密钥
