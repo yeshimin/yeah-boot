@@ -77,6 +77,22 @@ public class StorageManager {
                                 @Nullable StorageTypeEnum storageType, boolean isPublic, boolean isUsed) {
         this.checkEnabled();
         SysStorageEntity entity = this.getProvider(storageType).put(bucketName, path, file, isPublic);
+        return this.saveEntity(entity, isPublic, isUsed);
+    }
+
+    /**
+     * 字节数组上传（用于服务端生成文件，如缩略图）
+     */
+    public SysStorageEntity put(@Nullable String bucketName, @Nullable String path, byte[] fileBytes,
+                                String fileOriginName, @Nullable StorageTypeEnum storageType,
+                                boolean isPublic, boolean isUsed) {
+        this.checkEnabled();
+        SysStorageEntity entity = this.getProvider(storageType)
+                .put(bucketName, path, fileBytes, fileOriginName, isPublic);
+        return this.saveEntity(entity, isPublic, isUsed);
+    }
+
+    private SysStorageEntity saveEntity(SysStorageEntity entity, boolean isPublic, boolean isUsed) {
         entity.setIsPublic(isPublic);
         entity.setIsUsed(isUsed);
         // 暂定如果一天后还没被使用到则可以清理掉
