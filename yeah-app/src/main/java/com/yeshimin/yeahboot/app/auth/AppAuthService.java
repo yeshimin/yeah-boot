@@ -103,9 +103,12 @@ public class AppAuthService {
         String smsCode = RandomUtil.randomNumbers(smsCodeLength);
         // 生成缓存key
         String key = String.format(CommonConsts.APP_SMS_CODE_KEY, dto.getMobile());
-        log.debug("smsCode: {}, key: {}", smsCode, key);
-        // 执行缓存
+        // 执行缓存；测试模式下仍保留验证码记录，只跳过真实短信发送。
         cacheService.set(key, smsCode, smsCodeExpSeconds);
+        if (this.isSmsTestModeEnabled()) {
+            log.info("短信测试模式已开启，跳过真实短信发送，mobile：{}", this.maskMobile(dto.getMobile()));
+            return;
+        }
         // 发送短信（异步）
         this.asyncSendSms(smsCode, dto.getMobile());
     }
@@ -127,6 +130,10 @@ public class AppAuthService {
      * 如果成功，则删除缓存
      */
     private boolean consumeSmsCode(String mobile, String smsCode) {
+        // 测试模式默认关闭，需在系统参数中显式开启。
+        if (this.isSmsTestModeEnabled() && Objects.equals(this.getSmsTestCode(), StrUtil.trim(smsCode))) {
+            return true;
+        }
         String key = String.format(CommonConsts.APP_SMS_CODE_KEY, mobile);
         String code = cacheService.get(key);
         if (StrUtil.isNotBlank(code) && Objects.equals(code, smsCode)) {
@@ -134,6 +141,34 @@ public class AppAuthService {
             return true;
         }
         return false;
+    }
+
+    /**
+     * 是否启用App短信测试模式。
+     */
+    private boolean isSmsTestModeEnabled() {
+        return Boolean.TRUE.equals(
+                this.dynamicConfigService.getBoolean(SysConfigEnum.APP_SMS_TEST_CODE_ENABLED));
+    }
+
+    /**
+     * 获取测试模式固定验证码。
+     */
+    private String getSmsTestCode() {
+        String testCode = this.dynamicConfigService.getString(SysConfigEnum.APP_SMS_TEST_CODE_VALUE);
+        return StrUtil.isBlank(testCode)
+                ? SysConfigEnum.APP_SMS_TEST_CODE_VALUE.getDefaultValue()
+                : testCode.trim();
+    }
+
+    /**
+     * 手机号脱敏，避免测试模式日志泄露完整号码。
+     */
+    private String maskMobile(String mobile) {
+        if (StrUtil.isBlank(mobile) || mobile.length() < 7) {
+            return "******";
+        }
+        return mobile.substring(0, 3) + "****" + mobile.substring(mobile.length() - 4);
     }
 
     /**

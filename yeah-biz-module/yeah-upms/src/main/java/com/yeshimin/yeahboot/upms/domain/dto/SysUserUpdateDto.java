@@ -65,7 +65,7 @@ public class SysUserUpdateDto {
     /**
      * 手机号
      */
-    @Pattern(regexp = CommonConsts.PATTERN_MOBILE, message = "手机号格式不正确")
+    @Pattern(regexp = CommonConsts.PATTERN_MOBILE_OPTIONAL, message = "手机号格式不正确")
     @SensitiveData(type = SensitiveType.MOBILE, scenes = SensitiveScene.LOG)
     private String mobile;
 

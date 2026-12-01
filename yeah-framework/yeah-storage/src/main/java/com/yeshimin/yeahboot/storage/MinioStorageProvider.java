@@ -19,6 +19,7 @@ import org.springframework.web.multipart.MultipartFile;
 import javax.annotation.Nullable;
 import javax.annotation.PostConstruct;
 import java.io.ByteArrayInputStream;
+import java.io.InputStream;
 
 @Slf4j
 @Service
@@ -85,6 +86,11 @@ public class MinioStorageProvider implements StorageProvider {
 
     @Override
     public SysStorageEntity put(String bucket, String path, byte[] fileBytes, String fileOriginName, boolean isPublic) {
+        return this.put(bucket, path, new ByteArrayInputStream(fileBytes), fileOriginName, isPublic);
+    }
+
+    @Override
+    public SysStorageEntity put(String bucket, String path, InputStream file, String fileOriginName, boolean isPublic) {
         // 生成fileKey
         String fileKey = IdUtil.simpleUUID();
         @Nullable String suffix = FileUtil.getSuffix(fileOriginName);
@@ -96,11 +102,10 @@ public class MinioStorageProvider implements StorageProvider {
         String finalBucket = isPublic ? minio.getPublicBucket() : StrUtil.isBlank(bucket) ? minio.getBucket() : bucket;
 
         boolean success;
-        try (ByteArrayInputStream in = new ByteArrayInputStream(fileBytes)) {
-            PutObjectOptions options = new PutObjectOptions(fileBytes.length, -1);
+        try {
+            PutObjectOptions options = new PutObjectOptions(-1, PutObjectOptions.MIN_MULTIPART_SIZE);
             options.setContentType(FileUtil.getMimeType(fileOriginName));
-
-            minioClient.putObject(bucket, finalKey, in, options);
+            minioClient.putObject(finalBucket, finalKey, file, options);
             success = true;
         } catch (Exception e) {
             log.error("MinIO存储失败", e);
@@ -122,10 +127,10 @@ public class MinioStorageProvider implements StorageProvider {
 
     @Override
     public StorageGetResult get(String fileKey, SysStorageEntity sysStorage) {
-        final String key = getKeyWithSuffix(fileKey, sysStorage.getSuffix());
+        final String key = this.getObjectKey(fileKey, sysStorage);
 
         try {
-            return new StorageGetResult(minioClient.getObject(minio.getBucket(), key), false);
+            return new StorageGetResult(minioClient.getObject(this.resolveBucket(sysStorage), key), false);
         } catch (Exception e) {
             log.error("MinIO获取文件失败: {}", e.getMessage(), e);
         }
@@ -134,10 +139,10 @@ public class MinioStorageProvider implements StorageProvider {
 
     @Override
     public void delete(String fileKey, SysStorageEntity sysStorage) {
-        final String key = getKeyWithSuffix(fileKey, sysStorage.getSuffix());
+        final String key = this.getObjectKey(fileKey, sysStorage);
 
         try {
-            minioClient.removeObject(minio.getBucket(), key);
+            minioClient.removeObject(this.resolveBucket(sysStorage), key);
         } catch (Exception e) {
             log.error("MinIO删除文件失败: {}", e.getMessage(), e);
         }
@@ -156,5 +161,16 @@ public class MinioStorageProvider implements StorageProvider {
     @Override
     public StorageTypeEnum getStorageType() {
         return StorageTypeEnum.MINIO;
+    }
+
+    // ================================================================================
+
+    private String resolveBucket(SysStorageEntity sysStorage) {
+        return StrUtil.isBlank(sysStorage.getBucket()) ? minio.getBucket() : sysStorage.getBucket();
+    }
+
+    private String getObjectKey(String fileKey, SysStorageEntity sysStorage) {
+        String key = getKeyWithSuffix(fileKey, sysStorage.getSuffix());
+        return YsmUtils.path(sysStorage.getPath(), key);
     }
 }

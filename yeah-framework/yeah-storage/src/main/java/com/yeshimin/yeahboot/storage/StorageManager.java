@@ -14,6 +14,11 @@ import org.springframework.stereotype.Service;
 
 import javax.annotation.Nullable;
 import javax.annotation.PostConstruct;
+import java.io.FilterInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URI;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
@@ -27,6 +32,10 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class StorageManager {
+
+    private static final int MAX_REDIRECTS = 5;
+    private static final int CONNECT_TIMEOUT_MILLIS = 5000;
+    private static final int READ_TIMEOUT_MILLIS = 10000;
 
     private final StorageProperties storageProperties;
 
@@ -119,6 +128,82 @@ public class StorageManager {
     }
 
     /**
+     * 复制为新业务独占的文件与存储记录，源文件和源记录保持不变。
+     */
+    public SysStorageEntity copy(String sourceFileKey) {
+        return this.copy(sourceFileKey, null, null, false);
+    }
+
+    /**
+     * 复制到同一 Provider；bucket/path 为空时沿用源记录。
+     */
+    public SysStorageEntity copy(String sourceFileKey, @Nullable String bucketName,
+                                 @Nullable String path, boolean isUsed) {
+        return this.copy(sourceFileKey, bucketName, path, isUsed, null);
+    }
+
+    /**
+     * 流式复制到指定 Provider；目标类型为空时沿用源 Provider。
+     */
+    public SysStorageEntity copy(String sourceFileKey, @Nullable String bucketName,
+                                 @Nullable String path, boolean isUsed,
+                                 @Nullable StorageTypeEnum targetStorageType) {
+        this.checkEnabled();
+        if (StrUtil.isBlank(sourceFileKey)) {
+            throw new BaseException(ErrorCodeEnum.FAIL, "源文件Key不能为空");
+        }
+
+        SysStorageEntity source = sysStorageRepo.getOneByFileKey(sourceFileKey);
+        StorageTypeEnum sourceType = StorageTypeEnum.of(source.getStorageType());
+        if (sourceType == null) {
+            throw new BaseException(ErrorCodeEnum.FAIL, "不支持的存储类型");
+        }
+        StorageProvider sourceProvider = this.getProvider(sourceType);
+        StorageProvider targetProvider = this.getProvider(targetStorageType == null ? sourceType : targetStorageType);
+
+        SysStorageEntity copied = null;
+        boolean insertAttempted = false;
+        try (InputStream input = this.openFile(sourceProvider, source)) {
+            String targetBucket = StrUtil.isBlank(bucketName) ? source.getBucket() : bucketName;
+            String targetPath = StrUtil.isBlank(path) ? source.getPath() : path;
+            copied = targetProvider.put(targetBucket, targetPath, input, source.getOriginalName(),
+                    Boolean.TRUE.equals(source.getIsPublic()));
+            if (copied == null || !Boolean.TRUE.equals(copied.getSuccess())) {
+                throw new BaseException(ErrorCodeEnum.FAIL, "复制文件写入失败");
+            }
+            if (source.getFileKey().equals(copied.getFileKey())) {
+                throw new BaseException(ErrorCodeEnum.FAIL, "存储提供者未生成新的文件Key");
+            }
+
+            copied.setIsPublic(Boolean.TRUE.equals(source.getIsPublic()));
+            copied.setIsUsed(isUsed);
+            copied.setCleanableTime(LocalDateTime.now().plusDays(1));
+            insertAttempted = true;
+            boolean inserted = copied.insert();
+            log.info("StorageManager.copy.result: {}", inserted);
+            if (!inserted) {
+                throw new BaseException(ErrorCodeEnum.FAIL, "复制文件记录写入失败");
+            }
+            return copied;
+        } catch (BaseException e) {
+            this.rollbackCopy(targetProvider, source, copied, insertAttempted);
+            throw e;
+        } catch (Exception e) {
+            this.rollbackCopy(targetProvider, source, copied, insertAttempted);
+            throw new BaseException(ErrorCodeEnum.FAIL, "复制存储文件失败");
+        }
+    }
+
+    public void deleteCopiedFileQuietly(SysStorageEntity copied) {
+        try {
+            StorageTypeEnum storageType = StorageTypeEnum.of(copied.getStorageType());
+            this.getProvider(storageType).delete(copied.getFileKey(), copied);
+        } catch (Exception e) {
+            log.error("StorageManager.copy.rollback.object.failed");
+        }
+    }
+
+    /**
      * 删除
      */
     public void delete(String fileKey) {
@@ -170,6 +255,114 @@ public class StorageManager {
     }
 
     // ================================================================================
+
+    private InputStream openFile(StorageProvider provider, SysStorageEntity source) {
+        StorageGetResult result = provider.get(source.getFileKey(), source);
+        if (result == null) {
+            throw new BaseException(ErrorCodeEnum.FAIL, "获取待复制文件失败");
+        }
+        if (result.isRedirect()) {
+            return this.download(result.getRedirectUrl());
+        }
+        InputStream input = result.getInputStream();
+        if (input == null) {
+            throw new BaseException(ErrorCodeEnum.FAIL, "获取待复制文件失败");
+        }
+        return input;
+    }
+
+    /**
+     * 七牛返回签名下载地址；手动跟随重定向，避免自动重定向绕过次数与协议限制。
+     */
+    private InputStream download(String signedUrl) {
+        try {
+            if (StrUtil.isBlank(signedUrl)) {
+                throw new BaseException(ErrorCodeEnum.FAIL, "获取待复制文件下载地址失败");
+            }
+            URI uri = URI.create(signedUrl);
+            for (int redirects = 0; ; redirects++) {
+                String protocol = uri.getScheme();
+                if (!"http".equalsIgnoreCase(protocol) && !"https".equalsIgnoreCase(protocol)) {
+                    throw new BaseException(ErrorCodeEnum.FAIL, "待复制文件下载协议不受支持");
+                }
+
+                HttpURLConnection connection = (HttpURLConnection) uri.toURL().openConnection();
+                connection.setInstanceFollowRedirects(false);
+                connection.setConnectTimeout(CONNECT_TIMEOUT_MILLIS);
+                connection.setReadTimeout(READ_TIMEOUT_MILLIS);
+                connection.setUseCaches(false);
+                connection.setRequestMethod("GET");
+                boolean streamReturned = false;
+                try {
+                    int status = connection.getResponseCode();
+                    if (this.isRedirectStatus(status)) {
+                        if (redirects >= MAX_REDIRECTS) {
+                            throw new BaseException(ErrorCodeEnum.FAIL, "待复制文件重定向次数超限");
+                        }
+                        String location = connection.getHeaderField("Location");
+                        if (StrUtil.isBlank(location)) {
+                            throw new BaseException(ErrorCodeEnum.FAIL, "待复制文件重定向地址缺失");
+                        }
+                        uri = uri.resolve(location).normalize();
+                        continue;
+                    }
+                    if (status != HttpURLConnection.HTTP_OK) {
+                        throw new BaseException(ErrorCodeEnum.FAIL, "待复制文件下载失败");
+                    }
+                    InputStream input = connection.getInputStream();
+                    streamReturned = true;
+                    return new FilterInputStream(input) {
+                        @Override
+                        public void close() throws IOException {
+                            try {
+                                super.close();
+                            } finally {
+                                connection.disconnect();
+                            }
+                        }
+                    };
+                } finally {
+                    if (!streamReturned) {
+                        connection.disconnect();
+                    }
+                }
+            }
+        } catch (BaseException e) {
+            throw e;
+        } catch (Exception e) {
+            // 异常可能携带签名 URL，不记录、也不向上传递原始消息。
+            throw new BaseException(ErrorCodeEnum.FAIL, "下载待复制文件失败");
+        }
+    }
+
+    private boolean isRedirectStatus(int status) {
+        return status == HttpURLConnection.HTTP_MOVED_PERM
+                || status == HttpURLConnection.HTTP_MOVED_TEMP
+                || status == HttpURLConnection.HTTP_SEE_OTHER
+                || status == 307
+                || status == 308;
+    }
+
+    private void rollbackCopy(StorageProvider provider, SysStorageEntity source,
+                              @Nullable SysStorageEntity copied, boolean insertAttempted) {
+        if (copied == null || source.getFileKey().equals(copied.getFileKey())) {
+            return;
+        }
+        if (insertAttempted && copied.getId() != null) {
+            try {
+                if (!copied.deleteById()) {
+                    log.error("StorageManager.copy.rollback.record.failed");
+                }
+            } catch (Exception e) {
+                log.error("StorageManager.copy.rollback.record.failed");
+            }
+        }
+        try {
+            provider.delete(copied.getFileKey(), copied);
+        } catch (Exception e) {
+            log.error("StorageManager.copy.rollback.object.failed");
+        }
+    }
 
     private StorageProvider getProvider() {
         return this.getProvider(null);

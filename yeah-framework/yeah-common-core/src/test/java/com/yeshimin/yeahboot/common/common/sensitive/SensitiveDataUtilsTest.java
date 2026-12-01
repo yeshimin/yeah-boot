@@ -10,6 +10,7 @@ class SensitiveDataUtilsTest {
     @Test
     void masksSensitiveParameterNamesForLogs() {
         assertEquals("******", SensitiveDataUtils.maskLogParameter("password", "secret", new Object[0]));
+        assertEquals("******", SensitiveDataUtils.maskLogParameter("loginPassword", "secret", new Object[0]));
         assertFalse(SensitiveDataUtils.maskLogParameter("token", "1234567890abcdefgh", new Object[0])
                 .contains("1234567890abcdefgh"));
     }

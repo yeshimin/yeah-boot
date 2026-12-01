@@ -17,10 +17,13 @@ import org.springframework.web.multipart.MultipartFile;
 
 import javax.annotation.Nullable;
 import javax.annotation.PostConstruct;
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 
 @Slf4j
 @Service
@@ -52,6 +55,11 @@ public class LocalStorageProvider implements StorageProvider {
 
     @Override
     public SysStorageEntity put(String bucket, String path, byte[] fileBytes, String fileOriginName, boolean isPublic) {
+        return this.put(bucket, path, new ByteArrayInputStream(fileBytes), fileOriginName, isPublic);
+    }
+
+    @Override
+    public SysStorageEntity put(String bucket, String path, InputStream file, String fileOriginName, boolean isPublic) {
         if (StrUtil.isNotBlank(bucket) && !ReUtil.isMatch(BUCKET_NAME_REGEX, bucket)) {
             throw new IllegalArgumentException("BucketName format error");
         }
@@ -78,7 +86,7 @@ public class LocalStorageProvider implements StorageProvider {
 
         boolean success;
         try {
-            FileUtil.writeBytes(fileBytes, finalFile);
+            Files.copy(file, finalFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
             success = true;
         } catch (Exception e) {
             log.error("Failed to upload file: {}", e.getMessage(), e);
