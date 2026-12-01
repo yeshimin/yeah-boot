@@ -138,3 +138,30 @@ WHERE message_page.`deleted` = 0
         AND current_mount.`view_res_id` = message_page.`id`
         AND current_mount.`api_res_id` = send_api.`id`
   );
+
+-- 2026-12-01：新增App短信测试模式参数。
+INSERT INTO `sys_config`
+    (`group_code`, `config_key`, `config_name`, `config_value`, `value_type`,
+     `status`, `public_access`, `sort`, `remark`)
+SELECT
+    'app.auth', 'app.auth.sms-test-code.enabled', 'App短信测试模式', 'false', 4,
+    '1', 0, 10, '开启后跳过真实短信发送，并允许使用固定测试验证码登录；生产环境必须关闭'
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM `sys_config`
+    WHERE `deleted` = 0
+      AND `config_key` = 'app.auth.sms-test-code.enabled'
+);
+
+INSERT INTO `sys_config`
+    (`group_code`, `config_key`, `config_name`, `config_value`, `value_type`,
+     `status`, `public_access`, `sort`, `remark`)
+SELECT
+    'app.auth', 'app.auth.sms-test-code.value', 'App短信测试固定验证码', '999999', 1,
+    '1', 0, 20, '仅在App短信测试模式开启时生效'
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM `sys_config`
+    WHERE `deleted` = 0
+      AND `config_key` = 'app.auth.sms-test-code.value'
+);

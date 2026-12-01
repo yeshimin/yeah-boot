@@ -176,6 +176,16 @@ public enum SysConfigEnum {
     GLOBAL_SMS_CODE_EXP_SECONDS("global.sms.code-exp-seconds", SysConfigValueTypeEnum.INTEGER, "300"),
 
     /**
+     * 是否启用App短信测试模式（开启后跳过真实发送，并使用固定测试验证码）
+     */
+    APP_SMS_TEST_CODE_ENABLED("app.auth.sms-test-code.enabled", SysConfigValueTypeEnum.BOOLEAN, "false"),
+
+    /**
+     * App短信测试模式固定验证码
+     */
+    APP_SMS_TEST_CODE_VALUE("app.auth.sms-test-code.value", SysConfigValueTypeEnum.STRING, "999999"),
+
+    /**
      * 全局阿里云短信模板编号
      */
     GLOBAL_SMS_ALIYUN_TEMPLATE_CODE("global.sms.aliyun.template-code", SysConfigValueTypeEnum.STRING, ""),

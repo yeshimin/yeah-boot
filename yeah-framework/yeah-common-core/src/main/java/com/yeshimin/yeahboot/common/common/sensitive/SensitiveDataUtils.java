@@ -127,7 +127,8 @@ public final class SensitiveDataUtils {
         // 密码不保留任何原始内容
         if ("password".equalsIgnoreCase(name)
                 || "oldPassword".equalsIgnoreCase(name)
-                || "newPassword".equalsIgnoreCase(name)) {
+                || "newPassword".equalsIgnoreCase(name)
+                || "loginPassword".equalsIgnoreCase(name)) {
             return FULL_MASK;
         }
 

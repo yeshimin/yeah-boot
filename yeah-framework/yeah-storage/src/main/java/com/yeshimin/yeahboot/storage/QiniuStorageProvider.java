@@ -24,7 +24,9 @@ import org.springframework.web.multipart.MultipartFile;
 
 import jakarta.annotation.Nullable;
 import jakarta.annotation.PostConstruct;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 
 /**
  * 七牛相关服务
@@ -72,6 +74,11 @@ public class QiniuStorageProvider implements StorageProvider {
 
     @Override
     public SysStorageEntity put(String bucket, String path, byte[] fileBytes, String fileOriginName, boolean isPublic) {
+        return this.put(bucket, path, new ByteArrayInputStream(fileBytes), fileOriginName, isPublic);
+    }
+
+    @Override
+    public SysStorageEntity put(String bucket, String path, InputStream file, String fileOriginName, boolean isPublic) {
         // 生成fileKey
         String fileKey = IdUtil.simpleUUID();
         @Nullable String suffix = FileUtil.getSuffix(fileOriginName);
@@ -82,18 +89,16 @@ public class QiniuStorageProvider implements StorageProvider {
 
         String finalBucket = isPublic ? qiniu.getPublicBucket() : StrUtil.isBlank(bucket) ? qiniu.getBucket() : bucket;
         final String upToken = this.getToken(finalBucket);
-        log.info("upToken: {}", upToken);
 
         boolean success;
-        Response response = null;
         try {
-            response = uploadManager.put(fileBytes, finalKey, upToken);
-            success = true;
+            Response response = uploadManager.put(file, -1L, finalKey, upToken, null, null, false);
+            success = response != null && response.isOK();
         } catch (IOException e) {
             log.error("Failed to upload file: {}", e.getMessage(), e);
             success = false;
         }
-        log.info("qiniu.success: {}, response: {}", success, response);
+        log.info("qiniu.success: {}", success);
 
         SysStorageEntity result = new SysStorageEntity();
         result.setStorageType(StorageTypeEnum.QINIU.getValue());
@@ -126,9 +131,10 @@ public class QiniuStorageProvider implements StorageProvider {
     @Override
     public void delete(String fileKey, SysStorageEntity sysStorage) {
         final String key = getKeyWithSuffix(fileKey, sysStorage.getSuffix());
+        final String finalKey = YsmUtils.path(sysStorage.getPath(), key);
 
         try {
-            bucketManager.delete(sysStorage.getBucket(), key);
+            bucketManager.delete(sysStorage.getBucket(), finalKey);
         } catch (Exception e) {
             log.error("Qiniu删除文件失败: {}", e.getMessage(), e);
         }
