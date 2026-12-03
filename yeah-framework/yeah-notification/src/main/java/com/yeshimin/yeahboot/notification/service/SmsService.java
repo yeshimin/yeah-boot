@@ -37,8 +37,14 @@ public class SmsService {
     private Client client;
 
     @PostConstruct
-    public void init() throws Exception {
-        this.client = this.createClient();
+    public void init() {
+        try {
+            this.client = this.createClient();
+            log.info("阿里云短信客户端初始化成功");
+        } catch (Exception e) {
+            this.client = null;
+            log.warn("阿里云短信未配置或初始化失败，短信发送将跳过，原因类型：{}", e.getClass().getSimpleName());
+        }
     }
 
     public SendSmsResponse sendSms(String smsCode, String... numbers) {
@@ -55,6 +61,11 @@ public class SmsService {
                 .setSignName(dynamicConfigService.getString(SysConfigEnum.GLOBAL_SMS_ALIYUN_SIGN_NAME))
                 .setTemplateCode(templateCode)
                 .setTemplateParam(JSON.toJSONString(templateParam));
+
+        if (client == null) {
+            log.warn("阿里云短信未配置，跳过短信发送");
+            return null;
+        }
 
         // 获取响应对象
         try {
@@ -82,6 +93,11 @@ public class SmsService {
         request.setSendDate(sendDate);
         request.setCurrentPage(currentPage);
         request.setPageSize(pageSize);
+
+        if (client == null) {
+            log.warn("阿里云短信未配置，跳过短信查询");
+            return null;
+        }
 
         try {
             QuerySendDetailsResponse response = client.querySendDetails(request);
