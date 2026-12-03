@@ -60,6 +60,7 @@ public class SysUserUpdateDto {
     /**
      * 头像
      */
+    @Size(max = 255, message = "头像地址不能超过255个字符")
     private String avatar;
 
     /**
@@ -73,6 +74,7 @@ public class SysUserUpdateDto {
      * 邮箱
      */
     @Email(message = "邮箱格式不正确")
+    @Size(max = 128, message = "邮箱不能超过128个字符")
     @SensitiveData(type = SensitiveType.EMAIL, scenes = SensitiveScene.LOG)
     private String email;
 
@@ -85,5 +87,6 @@ public class SysUserUpdateDto {
     /**
      * 备注
      */
+    @Size(max = 255, message = "备注不能超过255个字符")
     private String remark;
 }
