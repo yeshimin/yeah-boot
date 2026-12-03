@@ -165,3 +165,89 @@ WHERE NOT EXISTS (
     WHERE `deleted` = 0
       AND `config_key` = 'app.auth.sms-test-code.value'
 );
+
+-- 2026-12-03：扩展框架账号、角色、组织、岗位、字典、资源和文件原始名字段长度。
+-- 只放宽文本宽度，不改变索引和生成列的业务含义；重复执行安全。
+
+ALTER TABLE `sys_user`
+    MODIFY COLUMN `username` varchar(32) NOT NULL COMMENT '用户名',
+    MODIFY COLUMN `nickname` varchar(32) NOT NULL DEFAULT '' COMMENT '昵称',
+    MODIFY COLUMN `email` varchar(128) NOT NULL DEFAULT '' COMMENT '邮箱';
+
+SET @ddl = (SELECT IF(COUNT(*) = 1,
+    'ALTER TABLE `sys_user` MODIFY COLUMN `__m57_uk_sys_user_username_active_1` varchar(32) GENERATED ALWAYS AS (if((`deleted` = 0),`username`,NULL)) STORED',
+    'SELECT 1')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'sys_user'
+      AND COLUMN_NAME = '__m57_uk_sys_user_username_active_1');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `sys_role`
+    MODIFY COLUMN `code` varchar(32) NOT NULL DEFAULT '' COMMENT '编码',
+    MODIFY COLUMN `name` varchar(32) NOT NULL COMMENT '名称';
+
+SET @ddl = (SELECT IF(COUNT(*) = 2,
+    'ALTER TABLE `sys_role` MODIFY COLUMN `__m57_uk_sys_role_code_active_1` varchar(32) GENERATED ALWAYS AS (if((`deleted` = 0),`code`,NULL)) STORED, MODIFY COLUMN `__m57_uk_sys_role_name_active_1` varchar(32) GENERATED ALWAYS AS (if((`deleted` = 0),`name`,NULL)) STORED',
+    'SELECT 1')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'sys_role'
+      AND COLUMN_NAME IN ('__m57_uk_sys_role_code_active_1', '__m57_uk_sys_role_name_active_1'));
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `sys_org`
+    MODIFY COLUMN `name` varchar(32) NOT NULL COMMENT '名称';
+
+SET @ddl = (SELECT IF(COUNT(*) = 1,
+    'ALTER TABLE `sys_org` MODIFY COLUMN `__m57_uk_sys_org_parent_name_active_2` varchar(32) GENERATED ALWAYS AS (if((`deleted` = 0),`name`,NULL)) STORED',
+    'SELECT 1')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'sys_org'
+      AND COLUMN_NAME = '__m57_uk_sys_org_parent_name_active_2');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `sys_post`
+    MODIFY COLUMN `code` varchar(32) NOT NULL DEFAULT '' COMMENT '编码',
+    MODIFY COLUMN `name` varchar(32) NOT NULL COMMENT '名称';
+
+SET @ddl = (SELECT IF(COUNT(*) = 2,
+    'ALTER TABLE `sys_post` MODIFY COLUMN `__m57_uk_sys_post_code_active_1` varchar(32) GENERATED ALWAYS AS (if((`deleted` = 0),`code`,NULL)) STORED, MODIFY COLUMN `__m57_uk_sys_post_name_active_1` varchar(32) GENERATED ALWAYS AS (if((`deleted` = 0),`name`,NULL)) STORED',
+    'SELECT 1')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'sys_post'
+      AND COLUMN_NAME IN ('__m57_uk_sys_post_code_active_1', '__m57_uk_sys_post_name_active_1'));
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `sys_dict`
+    MODIFY COLUMN `name` varchar(32) NOT NULL COMMENT '名称',
+    MODIFY COLUMN `value` varchar(64) NOT NULL DEFAULT '' COMMENT '值';
+
+SET @ddl = (SELECT IF(COUNT(*) = 1,
+    'ALTER TABLE `sys_dict` MODIFY COLUMN `__m57_uk_sys_dict_parent_name_active_2` varchar(32) GENERATED ALWAYS AS (if((`deleted` = 0),`name`,NULL)) STORED',
+    'SELECT 1')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'sys_dict'
+      AND COLUMN_NAME = '__m57_uk_sys_dict_parent_name_active_2');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `sys_res`
+    MODIFY COLUMN `name` varchar(32) NOT NULL COMMENT '名称（父下唯一）';
+
+SET @ddl = (SELECT IF(COUNT(*) = 3,
+    'ALTER TABLE `sys_res` MODIFY COLUMN `__m57_uk_sys_res_view_name_active_2` varchar(32) GENERATED ALWAYS AS (if(((`deleted` = 0) and (`type` <> 4)),`name`,NULL)) STORED, MODIFY COLUMN `__m57_uk_sys_res_api_name_active_2` varchar(32) GENERATED ALWAYS AS (if(((`deleted` = 0) and (`type` = 4)),`name`,NULL)) STORED, MODIFY COLUMN `__m57_uk_sys_res_parent_name_active_2` varchar(32) GENERATED ALWAYS AS (if((`deleted` = 0),`name`,NULL)) STORED',
+    'SELECT 1')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'sys_res'
+      AND COLUMN_NAME IN ('__m57_uk_sys_res_view_name_active_2', '__m57_uk_sys_res_api_name_active_2', '__m57_uk_sys_res_parent_name_active_2'));
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+ALTER TABLE `sys_file`
+    MODIFY COLUMN `original_name` varchar(255) NOT NULL COMMENT '原始文件名';
+
+ALTER TABLE `sys_storage`
+    MODIFY COLUMN `original_name` varchar(255) NOT NULL COMMENT '原始文件名';
