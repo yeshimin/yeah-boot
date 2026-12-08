@@ -344,3 +344,7 @@ yeah-boot:
 ## Contributing
 
 欢迎通过 Issue 或 PR 参与讨论和改进。
+
+## License
+
+[Apache License 2.0](./LICENSE)
