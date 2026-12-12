@@ -86,24 +86,22 @@ public class CaptchaService {
      * 检查验证码
      */
     public void checkCaptcha(String key, String verCode) {
-        if (StrUtil.isBlank(key) || StrUtil.isBlank(verCode)) {
+        if (StrUtil.isBlank(key)) {
             log.warn("验证码不能为空");
             throw new BaseException("验证码不能为空");
         }
 
         String cacheKey = String.format(CommonConsts.CAPTCHA_KEY, key);
-        String cacheVerCode = redisTemplate.opsForValue().get(cacheKey);
+        // 原子获取并删除，保证同一个验证码 key 只能使用一次
+        String cacheVerCode = redisTemplate.opsForValue().getAndDelete(cacheKey);
         if (StrUtil.isBlank(cacheVerCode)) {
             log.warn("验证码已失效");
-            throw new BaseException("验证码已失效");
+            throw new BaseException("验证码已失效，请刷新后重试");
         }
-        if (!Objects.equals(cacheVerCode, verCode)) {
+        if (StrUtil.isBlank(verCode) || !Objects.equals(cacheVerCode, verCode)) {
             log.warn("验证码错误");
             throw new BaseException("验证码错误");
         }
-
-        // 删除验证码
-        redisTemplate.delete(cacheKey);
     }
 
     // ================================================================================

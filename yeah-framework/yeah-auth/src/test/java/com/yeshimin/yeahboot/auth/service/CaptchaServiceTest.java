@@ -12,6 +12,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -49,13 +51,13 @@ class CaptchaServiceTest {
         @SuppressWarnings("unchecked")
         ValueOperations<String, String> valueOperations = mock(ValueOperations.class);
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
-        when(valueOperations.get("captcha_key:captcha-key")).thenReturn(null);
+        when(valueOperations.getAndDelete("captcha_key:captcha-key")).thenReturn(null);
         CaptchaService captchaService = new CaptchaService(redisTemplate);
 
         BaseException exception = assertThrows(BaseException.class,
                 () -> captchaService.checkCaptcha("captcha-key", "code"));
 
-        assertEquals("验证码已失效", exception.getMessage());
+        assertEquals("验证码已失效，请刷新后重试", exception.getMessage());
     }
 
     @Test
@@ -64,12 +66,31 @@ class CaptchaServiceTest {
         @SuppressWarnings("unchecked")
         ValueOperations<String, String> valueOperations = mock(ValueOperations.class);
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
-        when(valueOperations.get("captcha_key:captcha-key")).thenReturn("expected-code");
+        when(valueOperations.getAndDelete("captcha_key:captcha-key")).thenReturn("expected-code");
         CaptchaService captchaService = new CaptchaService(redisTemplate);
 
         BaseException exception = assertThrows(BaseException.class,
                 () -> captchaService.checkCaptcha("captcha-key", "wrong-code"));
 
         assertEquals("验证码错误", exception.getMessage());
+    }
+
+    @Test
+    void captchaKeyIsConsumedAfterFailure() {
+        StringRedisTemplate redisTemplate = mock(StringRedisTemplate.class);
+        @SuppressWarnings("unchecked")
+        ValueOperations<String, String> valueOperations = mock(ValueOperations.class);
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.getAndDelete("captcha_key:captcha-key")).thenReturn("expected-code", null);
+        CaptchaService captchaService = new CaptchaService(redisTemplate);
+
+        BaseException first = assertThrows(BaseException.class,
+                () -> captchaService.checkCaptcha("captcha-key", "wrong-code"));
+        assertEquals("验证码错误", first.getMessage());
+
+        BaseException second = assertThrows(BaseException.class,
+                () -> captchaService.checkCaptcha("captcha-key", "expected-code"));
+        assertEquals("验证码已失效，请刷新后重试", second.getMessage());
+        verify(valueOperations, times(2)).getAndDelete("captcha_key:captcha-key");
     }
 }
