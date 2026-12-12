@@ -251,3 +251,319 @@ ALTER TABLE `sys_file`
 
 ALTER TABLE `sys_storage`
     MODIFY COLUMN `original_name` varchar(255) NOT NULL COMMENT '原始文件名';
+
+-- 2026-12-08：新增代码生成页面与接口资源。
+INSERT INTO `sys_res`
+    (`type`, `parent_id`, `group_id`, `name`, `permission`, `path`, `component`, `icon`,
+     `is_link`, `link_url`, `status`, `visible`, `sort`, `remark`)
+SELECT 2, parent.`id`, 0, '代码生成', '', '/system/codegen', 'system/codegen/index', 'MagicStick',
+       0, '', '1', 1, 90, '管理后台代码生成'
+FROM `sys_res` parent
+WHERE parent.`deleted` = 0
+  AND parent.`type` = 1
+  AND parent.`name` = '系统管理'
+  AND NOT EXISTS (
+      SELECT 1
+      FROM `sys_res` current_res
+      WHERE current_res.`deleted` = 0
+        AND current_res.`path` = '/system/codegen'
+  );
+
+INSERT INTO `sys_res`
+    (`type`, `parent_id`, `group_id`, `name`, `permission`, `path`, `component`, `icon`,
+     `is_link`, `link_url`, `status`, `visible`, `sort`, `remark`)
+SELECT 3, page.`id`, 0, '代码生成-预览', 'view:admin:gen:preview', '', '', '', 0, '', '1', 1, 10,
+       '代码生成预览按钮'
+FROM `sys_res` page
+WHERE page.`deleted` = 0
+  AND page.`type` = 2
+  AND page.`path` = '/system/codegen'
+  AND NOT EXISTS (
+      SELECT 1
+      FROM `sys_res` current_res
+      WHERE current_res.`deleted` = 0
+        AND current_res.`permission` = 'view:admin:gen:preview'
+  );
+
+INSERT INTO `sys_res`
+    (`type`, `parent_id`, `group_id`, `name`, `permission`, `path`, `component`, `icon`,
+     `is_link`, `link_url`, `status`, `visible`, `sort`, `remark`)
+SELECT 3, page.`id`, 0, '代码生成-下载', 'view:admin:gen:download', '', '', '', 0, '', '1', 1, 20,
+       '代码生成下载按钮'
+FROM `sys_res` page
+WHERE page.`deleted` = 0
+  AND page.`type` = 2
+  AND page.`path` = '/system/codegen'
+  AND NOT EXISTS (
+      SELECT 1
+      FROM `sys_res` current_res
+      WHERE current_res.`deleted` = 0
+        AND current_res.`permission` = 'view:admin:gen:download'
+  );
+
+INSERT INTO `sys_res_group` (`parent_id`, `name`, `sort`, `remark`)
+SELECT parent.`id`, '代码生成接口', 110, '管理后台代码生成接口'
+FROM `sys_res_group` parent
+WHERE parent.`deleted` = 0
+  AND parent.`parent_id` = 0
+  AND parent.`name` = '系统管理接口'
+  AND NOT EXISTS (
+      SELECT 1
+      FROM `sys_res_group` current_group
+      WHERE current_group.`deleted` = 0
+        AND current_group.`parent_id` = parent.`id`
+        AND current_group.`name` = '代码生成接口'
+  );
+
+INSERT INTO `sys_res`
+    (`type`, `parent_id`, `group_id`, `name`, `permission`, `status`, `visible`, `sort`, `remark`)
+SELECT 4, 0, gen_group.`id`, '代码生成-表列表', 'api:admin:gen:tables', '1', 1, 10,
+       'GET /admin/gen/tables'
+FROM `sys_res_group` gen_group
+JOIN `sys_res_group` parent_group
+  ON parent_group.`id` = gen_group.`parent_id`
+ AND parent_group.`deleted` = 0
+ AND parent_group.`parent_id` = 0
+ AND parent_group.`name` = '系统管理接口'
+WHERE gen_group.`deleted` = 0
+  AND gen_group.`name` = '代码生成接口'
+  AND NOT EXISTS (
+      SELECT 1
+      FROM `sys_res` current_res
+      WHERE current_res.`deleted` = 0
+        AND current_res.`permission` = 'api:admin:gen:tables'
+  );
+
+INSERT INTO `sys_res`
+    (`type`, `parent_id`, `group_id`, `name`, `permission`, `status`, `visible`, `sort`, `remark`)
+SELECT 4, 0, gen_group.`id`, '代码生成-表配置', 'api:admin:gen:config', '1', 1, 20,
+       'GET /admin/gen/tables/config?tableName=...'
+FROM `sys_res_group` gen_group
+JOIN `sys_res_group` parent_group
+  ON parent_group.`id` = gen_group.`parent_id`
+ AND parent_group.`deleted` = 0
+ AND parent_group.`parent_id` = 0
+ AND parent_group.`name` = '系统管理接口'
+WHERE gen_group.`deleted` = 0
+  AND gen_group.`name` = '代码生成接口'
+  AND NOT EXISTS (
+      SELECT 1
+      FROM `sys_res` current_res
+      WHERE current_res.`deleted` = 0
+        AND current_res.`permission` = 'api:admin:gen:config'
+  );
+
+INSERT INTO `sys_res`
+    (`type`, `parent_id`, `group_id`, `name`, `permission`, `status`, `visible`, `sort`, `remark`)
+SELECT 4, 0, gen_group.`id`, '代码生成-预览', 'api:admin:gen:preview', '1', 1, 30,
+       'POST /admin/gen/preview'
+FROM `sys_res_group` gen_group
+JOIN `sys_res_group` parent_group
+  ON parent_group.`id` = gen_group.`parent_id`
+ AND parent_group.`deleted` = 0
+ AND parent_group.`parent_id` = 0
+ AND parent_group.`name` = '系统管理接口'
+WHERE gen_group.`deleted` = 0
+  AND gen_group.`name` = '代码生成接口'
+  AND NOT EXISTS (
+      SELECT 1
+      FROM `sys_res` current_res
+      WHERE current_res.`deleted` = 0
+        AND current_res.`permission` = 'api:admin:gen:preview'
+  );
+
+INSERT INTO `sys_res`
+    (`type`, `parent_id`, `group_id`, `name`, `permission`, `status`, `visible`, `sort`, `remark`)
+SELECT 4, 0, gen_group.`id`, '代码生成-下载', 'api:admin:gen:download', '1', 1, 40,
+       'POST /admin/gen/download'
+FROM `sys_res_group` gen_group
+JOIN `sys_res_group` parent_group
+  ON parent_group.`id` = gen_group.`parent_id`
+ AND parent_group.`deleted` = 0
+ AND parent_group.`parent_id` = 0
+ AND parent_group.`name` = '系统管理接口'
+WHERE gen_group.`deleted` = 0
+  AND gen_group.`name` = '代码生成接口'
+  AND NOT EXISTS (
+      SELECT 1
+      FROM `sys_res` current_res
+      WHERE current_res.`deleted` = 0
+        AND current_res.`permission` = 'api:admin:gen:download'
+  );
+
+INSERT INTO `sys_res_mount` (`view_res_id`, `api_res_id`, `sort`, `remark`)
+SELECT page.`id`, api.`id`, 10, '代码生成-表列表接口'
+FROM `sys_res` page
+JOIN `sys_res` api
+  ON api.`deleted` = 0
+ AND api.`permission` = 'api:admin:gen:tables'
+WHERE page.`deleted` = 0
+  AND page.`path` = '/system/codegen'
+  AND NOT EXISTS (
+      SELECT 1
+      FROM `sys_res_mount` current_mount
+      WHERE current_mount.`deleted` = 0
+        AND current_mount.`view_res_id` = page.`id`
+        AND current_mount.`api_res_id` = api.`id`
+  );
+
+INSERT INTO `sys_res_mount` (`view_res_id`, `api_res_id`, `sort`, `remark`)
+SELECT page.`id`, api.`id`, 20, '代码生成-表配置接口'
+FROM `sys_res` page
+JOIN `sys_res` api
+  ON api.`deleted` = 0
+ AND api.`permission` = 'api:admin:gen:config'
+WHERE page.`deleted` = 0
+  AND page.`path` = '/system/codegen'
+  AND NOT EXISTS (
+      SELECT 1
+      FROM `sys_res_mount` current_mount
+      WHERE current_mount.`deleted` = 0
+        AND current_mount.`view_res_id` = page.`id`
+        AND current_mount.`api_res_id` = api.`id`
+  );
+
+INSERT INTO `sys_res_mount` (`view_res_id`, `api_res_id`, `sort`, `remark`)
+SELECT button.`id`, api.`id`, 10, '代码生成-预览接口'
+FROM `sys_res` button
+JOIN `sys_res` api
+  ON api.`deleted` = 0
+ AND api.`permission` = 'api:admin:gen:preview'
+WHERE button.`deleted` = 0
+  AND button.`permission` = 'view:admin:gen:preview'
+  AND NOT EXISTS (
+      SELECT 1
+      FROM `sys_res_mount` current_mount
+      WHERE current_mount.`deleted` = 0
+        AND current_mount.`view_res_id` = button.`id`
+        AND current_mount.`api_res_id` = api.`id`
+  );
+
+INSERT INTO `sys_res_mount` (`view_res_id`, `api_res_id`, `sort`, `remark`)
+SELECT button.`id`, api.`id`, 10, '代码生成-下载接口'
+FROM `sys_res` button
+JOIN `sys_res` api
+  ON api.`deleted` = 0
+ AND api.`permission` = 'api:admin:gen:download'
+WHERE button.`deleted` = 0
+  AND button.`permission` = 'view:admin:gen:download'
+  AND NOT EXISTS (
+      SELECT 1
+      FROM `sys_res_mount` current_mount
+      WHERE current_mount.`deleted` = 0
+        AND current_mount.`view_res_id` = button.`id`
+        AND current_mount.`api_res_id` = api.`id`
+  );
+
+-- 授予管理员角色代码生成页面与接口权限。
+INSERT INTO `sys_role_res` (`role_id`, `res_id`, `mount_id`)
+SELECT role.`id`, res.`id`, 0
+FROM `sys_role` role
+JOIN `sys_res` res
+  ON res.`deleted` = 0
+ AND (res.`path` = '/system/codegen'
+      OR res.`permission` IN ('view:admin:gen:preview', 'view:admin:gen:download'))
+WHERE role.`deleted` = 0
+  AND role.`code` = 'admin'
+  AND NOT EXISTS (
+      SELECT 1
+      FROM `sys_role_res` current_rel
+      WHERE current_rel.`deleted` = 0
+        AND current_rel.`role_id` = role.`id`
+        AND current_rel.`res_id` = res.`id`
+        AND current_rel.`mount_id` = 0
+  );
+
+INSERT INTO `sys_role_res` (`role_id`, `res_id`, `mount_id`)
+SELECT role.`id`, mount.`api_res_id`, mount.`id`
+FROM `sys_role` role
+JOIN `sys_res_mount` mount
+  ON mount.`deleted` = 0
+JOIN `sys_res` api
+  ON api.`id` = mount.`api_res_id`
+ AND api.`deleted` = 0
+ AND api.`permission` LIKE 'api:admin:gen:%'
+WHERE role.`deleted` = 0
+  AND role.`code` = 'admin'
+  AND NOT EXISTS (
+      SELECT 1
+      FROM `sys_role_res` current_rel
+      WHERE current_rel.`deleted` = 0
+        AND current_rel.`role_id` = role.`id`
+        AND current_rel.`res_id` = mount.`api_res_id`
+        AND current_rel.`mount_id` = mount.`id`
+  );
+
+-- 2026-12-11：代码生成页面挂载选项查询接口（菜单父级、接口分组、授权角色选择器数据源）。
+INSERT INTO `sys_res_mount` (`view_res_id`, `api_res_id`, `sort`, `remark`)
+SELECT page.`id`, api.`id`, 30, '代码生成-菜单资源树接口'
+FROM `sys_res` page
+JOIN `sys_res` api
+  ON api.`deleted` = 0
+ AND api.`permission` = 'api:admin:sysRes:tree'
+WHERE page.`deleted` = 0
+  AND page.`path` = '/system/codegen'
+  AND NOT EXISTS (
+      SELECT 1
+      FROM `sys_res_mount` current_mount
+      WHERE current_mount.`deleted` = 0
+        AND current_mount.`view_res_id` = page.`id`
+        AND current_mount.`api_res_id` = api.`id`
+  );
+
+INSERT INTO `sys_res_mount` (`view_res_id`, `api_res_id`, `sort`, `remark`)
+SELECT page.`id`, api.`id`, 40, '代码生成-接口分组树接口'
+FROM `sys_res` page
+JOIN `sys_res` api
+  ON api.`deleted` = 0
+ AND api.`permission` = 'api:admin:sysResGroup:tree'
+WHERE page.`deleted` = 0
+  AND page.`path` = '/system/codegen'
+  AND NOT EXISTS (
+      SELECT 1
+      FROM `sys_res_mount` current_mount
+      WHERE current_mount.`deleted` = 0
+        AND current_mount.`view_res_id` = page.`id`
+        AND current_mount.`api_res_id` = api.`id`
+  );
+
+INSERT INTO `sys_res_mount` (`view_res_id`, `api_res_id`, `sort`, `remark`)
+SELECT page.`id`, api.`id`, 50, '代码生成-角色分页查询接口'
+FROM `sys_res` page
+JOIN `sys_res` api
+  ON api.`deleted` = 0
+ AND api.`permission` = 'api:admin:sysRole:crud:query'
+WHERE page.`deleted` = 0
+  AND page.`path` = '/system/codegen'
+  AND NOT EXISTS (
+      SELECT 1
+      FROM `sys_res_mount` current_mount
+      WHERE current_mount.`deleted` = 0
+        AND current_mount.`view_res_id` = page.`id`
+        AND current_mount.`api_res_id` = api.`id`
+  );
+
+-- 授予管理员角色代码生成页面的选项查询接口权限。
+INSERT INTO `sys_role_res` (`role_id`, `res_id`, `mount_id`)
+SELECT role.`id`, mount.`api_res_id`, mount.`id`
+FROM `sys_role` role
+JOIN `sys_res_mount` mount
+  ON mount.`deleted` = 0
+JOIN `sys_res` page
+  ON page.`id` = mount.`view_res_id`
+ AND page.`deleted` = 0
+ AND page.`path` = '/system/codegen'
+JOIN `sys_res` api
+  ON api.`id` = mount.`api_res_id`
+ AND api.`deleted` = 0
+ AND api.`permission` IN ('api:admin:sysRes:tree', 'api:admin:sysResGroup:tree', 'api:admin:sysRole:crud:query')
+WHERE role.`deleted` = 0
+  AND role.`code` = 'admin'
+  AND NOT EXISTS (
+      SELECT 1
+      FROM `sys_role_res` current_rel
+      WHERE current_rel.`deleted` = 0
+        AND current_rel.`role_id` = role.`id`
+        AND current_rel.`res_id` = mount.`api_res_id`
+        AND current_rel.`mount_id` = mount.`id`
+  );
