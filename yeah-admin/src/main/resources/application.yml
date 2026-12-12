@@ -71,12 +71,8 @@ yeah-boot:
     min-length: 8
   # 代码生成器
   code-generator:
-    url: ${spring.datasource.url}
-    username: ${spring.datasource.username}
-    password: ${spring.datasource.password}
     author: yeshimin
     pack: com.yeshimin.yeahboot
-    module: admin
     table-prefix:
       - t_
       - s_

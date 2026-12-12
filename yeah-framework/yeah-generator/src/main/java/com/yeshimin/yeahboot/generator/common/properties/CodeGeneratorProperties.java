@@ -16,24 +16,28 @@ public class CodeGeneratorProperties {
 
     @PostConstruct
     public void init() {
-        log.info("init [yeah-boot.code-generator] properties...url: {}, username: {}, password: {}, author: {}, "
-                        + "pack: {}, module: {}, tablePrefix: {}, baseEntityFields: {}",
-                "******", "******", "******", author, pack, module, tablePrefix, baseEntityFields);
+        log.info("init [yeah-boot.code-generator] properties...author: {}, pack: {}, "
+                        + "tablePrefix: {}, baseEntityFields: {}",
+                author, pack, tablePrefix, baseEntityFields);
     }
 
-    private String url;
-
-    private String username;
-
-    private String password;
-
+    /**
+     * 生成代码的作者
+     */
     private String author;
 
+    /**
+     * 基础包名
+     */
     private String pack;
 
-    private String module;
-
+    /**
+     * 生成实体名时需要剔除的表前缀
+     */
     private List<String> tablePrefix;
 
+    /**
+     * 生成实体时跳过的基础字段
+     */
     private List<String> baseEntityFields;
 }
