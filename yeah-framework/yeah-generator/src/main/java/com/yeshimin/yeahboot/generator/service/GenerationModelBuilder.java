@@ -16,7 +16,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -46,11 +48,11 @@ public class GenerationModelBuilder {
             "(^|_)(password|passwd|pwd|secret|token|salt|private_key)($|_)",
             Pattern.CASE_INSENSITIVE);
 
-    private static final Set<String> TEXT_TYPES = Set.of(
-            "text", "mediumtext", "longtext", "tinytext", "blob", "mediumblob", "longblob", "tinyblob");
+    private static final Set<String> TEXT_TYPES = new HashSet<>(Arrays.asList(
+            "text", "mediumtext", "longtext", "tinytext", "blob", "mediumblob", "longblob", "tinyblob"));
 
-    private static final Set<String> NUMERIC_TYPES = Set.of(
-            "Integer", "Long", "Double", "BigDecimal");
+    private static final Set<String> NUMERIC_TYPES = new HashSet<>(Arrays.asList(
+            "Integer", "Long", "Double", "BigDecimal"));
 
     private final CodeGeneratorProperties properties;
 
@@ -267,14 +269,14 @@ public class GenerationModelBuilder {
      */
     private List<String> resolveRoleCodes(List<String> roleCodes) {
         if (roleCodes == null) {
-            return List.of("admin");
+            return Collections.singletonList("admin");
         }
         List<String> resolved = roleCodes.stream()
                 .filter(StrUtil::isNotBlank)
                 .map(String::trim)
                 .distinct()
-                .toList();
-        return resolved.isEmpty() ? List.of("admin") : resolved;
+                .collect(Collectors.toList());
+        return resolved.isEmpty() ? Collections.singletonList("admin") : resolved;
     }
 
     private String resolveEntityName(String tableName) {
@@ -360,40 +362,71 @@ public class GenerationModelBuilder {
         if ("tinyint".equals(dataType) && columnType.startsWith("tinyint(1)")) {
             return "Boolean";
         }
-        return switch (dataType) {
-            case "bigint" -> "Long";
-            case "int", "integer", "mediumint", "smallint" -> "Integer";
-            case "tinyint" -> "Integer";
-            case "decimal", "numeric" -> "BigDecimal";
-            case "float", "double" -> "Double";
-            case "date" -> "LocalDate";
-            case "datetime", "timestamp" -> "LocalDateTime";
-            case "time" -> "LocalTime";
-            case "bit" -> "Boolean";
-            default -> "String";
-        };
+        switch (dataType) {
+            case "bigint":
+                return "Long";
+            case "int":
+            case "integer":
+            case "mediumint":
+            case "smallint":
+                return "Integer";
+            case "tinyint":
+                return "Integer";
+            case "decimal":
+            case "numeric":
+                return "BigDecimal";
+            case "float":
+            case "double":
+                return "Double";
+            case "date":
+                return "LocalDate";
+            case "datetime":
+            case "timestamp":
+                return "LocalDateTime";
+            case "time":
+                return "LocalTime";
+            case "bit":
+                return "Boolean";
+            default:
+                return "String";
+        }
     }
 
     private String resolveTsType(String javaType) {
-        return switch (javaType) {
-            case "Boolean" -> "boolean";
-            case "Long", "Integer", "Double", "BigDecimal" -> "number";
-            default -> "string";
-        };
+        switch (javaType) {
+            case "Boolean":
+                return "boolean";
+            case "Long":
+            case "Integer":
+            case "Double":
+            case "BigDecimal":
+                return "number";
+            default:
+                return "string";
+        }
     }
 
     private String resolveComponent(ColumnModel column) {
         if (column.getEnumOptions() != null && column.getEnumOptions().size() >= 2) {
             return "select";
         }
-        return switch (column.getJavaType()) {
-            case "Boolean" -> "switch";
-            case "LocalDate" -> "date-picker";
-            case "LocalDateTime" -> "datetime-picker";
-            case "LocalTime" -> "time-picker";
-            case "Integer", "Long", "Double", "BigDecimal" -> "input-number";
-            default -> this.isTextType(column.getDataType()) ? "textarea" : "input";
-        };
+        switch (column.getJavaType()) {
+            case "Boolean":
+                return "switch";
+            case "LocalDate":
+                return "date-picker";
+            case "LocalDateTime":
+                return "datetime-picker";
+            case "LocalTime":
+                return "time-picker";
+            case "Integer":
+            case "Long":
+            case "Double":
+            case "BigDecimal":
+                return "input-number";
+            default:
+                return this.isTextType(column.getDataType()) ? "textarea" : "input";
+        }
     }
 
     /**
@@ -447,12 +480,20 @@ public class GenerationModelBuilder {
             table.setHasSensitive(true);
         }
         switch (column.getJavaType()) {
-            case "BigDecimal" -> table.setHasBigDecimal(true);
-            case "LocalDate" -> table.setHasLocalDate(true);
-            case "LocalDateTime" -> table.setHasLocalDateTime(true);
-            case "LocalTime" -> table.setHasLocalTime(true);
-            default -> {
-            }
+            case "BigDecimal":
+                table.setHasBigDecimal(true);
+                break;
+            case "LocalDate":
+                table.setHasLocalDate(true);
+                break;
+            case "LocalDateTime":
+                table.setHasLocalDateTime(true);
+                break;
+            case "LocalTime":
+                table.setHasLocalTime(true);
+                break;
+            default:
+                break;
         }
         if (column.isRequired()) {
             if ("String".equals(column.getJavaType())) {

@@ -13,8 +13,9 @@ import com.yeshimin.yeahboot.generator.domain.vo.TableMetaVo;
 import com.yeshimin.yeahboot.generator.service.CodeArchiveService;
 import com.yeshimin.yeahboot.generator.service.CodeGenerationService;
 import com.yeshimin.yeahboot.generator.service.TableMetadataService;
-import jakarta.validation.Valid;
+import javax.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.SneakyThrows;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -27,7 +28,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 
 /**
  * 代码生成接口
@@ -74,6 +74,7 @@ public class CodeGenController {
     /**
      * 下载代码包
      */
+    @SneakyThrows
     @PreAuthorize("@pms.hasPermission('api:admin:gen:download')")
     @SysLog(value = "下载代码生成包", category = SysLogCategoryEnum.FILE)
     @PostMapping("/download")
@@ -81,7 +82,7 @@ public class CodeGenController {
         GenerationPreviewVo preview = codeGenerationService.preview(request);
         byte[] content = codeArchiveService.zip(preview.getFiles());
         String fileName = preview.getArtifactId() + "-codegen.zip";
-        String encodedName = URLEncoder.encode(fileName, StandardCharsets.UTF_8);
+        String encodedName = URLEncoder.encode(fileName, "UTF-8").replaceAll("\\+", "%20");
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename*=UTF-8''" + encodedName)
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)

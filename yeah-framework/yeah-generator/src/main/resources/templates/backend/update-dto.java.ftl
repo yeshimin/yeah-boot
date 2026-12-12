@@ -4,9 +4,9 @@ import com.yeshimin.yeahboot.common.domain.base.BaseDomain;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
-import jakarta.validation.constraints.NotNull;
+import javax.validation.constraints.NotNull;
 <#if table.hasStringLength>
-import jakarta.validation.constraints.Size;
+import javax.validation.constraints.Size;
 </#if>
 <#if table.hasBigDecimal>
 import java.math.BigDecimal;

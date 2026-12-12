@@ -155,6 +155,9 @@ public class TableMetadataService {
     // ================================================================================
 
     private Integer getInteger(Object value) {
-        return value instanceof Number number ? number.intValue() : null;
+        if (value instanceof Number) {
+            return ((Number) value).intValue();
+        }
+        return null;
     }
 }

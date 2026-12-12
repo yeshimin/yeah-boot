@@ -5,13 +5,13 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 <#if table.hasRequiredNonString>
-import jakarta.validation.constraints.NotNull;
+import javax.validation.constraints.NotNull;
 </#if>
 <#if table.hasRequiredString>
-import jakarta.validation.constraints.NotBlank;
+import javax.validation.constraints.NotBlank;
 </#if>
 <#if table.hasStringLength>
-import jakarta.validation.constraints.Size;
+import javax.validation.constraints.Size;
 </#if>
 <#if table.hasBigDecimal>
 import java.math.BigDecimal;

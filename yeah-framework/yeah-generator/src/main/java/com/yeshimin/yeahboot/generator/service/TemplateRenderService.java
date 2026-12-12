@@ -4,7 +4,7 @@ import com.yeshimin.yeahboot.common.common.exception.BaseException;
 import freemarker.template.Configuration;
 import freemarker.template.Template;
 import freemarker.template.TemplateExceptionHandler;
-import jakarta.annotation.PostConstruct;
+import javax.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -40,7 +40,7 @@ public class TemplateRenderService {
         } catch (Exception e) {
             log.error("模板渲染失败: {}", templatePath, e);
             String detail = e.getMessage();
-            if (detail != null && !detail.isBlank()) {
+            if (detail != null && !detail.trim().isEmpty()) {
                 detail = detail.replaceAll("\\s+", " ").trim();
                 if (detail.length() > 300) {
                     detail = detail.substring(0, 300) + "...";
